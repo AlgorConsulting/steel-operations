@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steel plant network operations: sample dashboard (synthetic data)</title>
+<meta name="robots" content="noindex, nofollow">
+<style>
+:root {
+  --color-bg: #f3f5f7; --color-panel: #ffffff; --color-fg: #17202a; --color-fg-muted: #5d6b7a;
+  --color-border-line: #dde2e8; --color-ok: #1f7a4d; --color-warn: #a86200; --color-bad: #b3261e;
+  --s1: #c8501e; --s2: #2f6f9f; --s3: #5b8c5a; --s4: #8a5fa8; --s5: #b08a1e; --s6: #3f8f8f; --s7: #a04a6b; --s8: #6b7480;
+  --font-anthropic-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-anthropic-serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --cds-gap-xs: .375rem; --cds-gap-sm: .625rem; --cds-gap-md: 1rem; --cds-gap-lg: 1.5rem; --cds-gap-xl: 2rem;
+  --cds-pad-xs: .25rem; --cds-pad-sm: .625rem; --cds-pad-md: .875rem; --cds-pad-lg: 1.25rem; --cds-pad-xl: 1.75rem;
+  --cds-radius: 8px; --cds-font-size-caption: .8125rem; --cds-font-size-body: .9375rem; --cds-font-size-heading: 1.0625rem; --cds-font-size-title: 1.875rem;
+  --cds-font-weight-medium: 600; --cds-chart-muted: #b9c2cc; --cds-chart-grid: #e6eaee; --cds-chart-axis: #9aa5b1; --cds-chart-reference: #5d6b7a;
+  --cds-surface-popover: #ffffff; --cds-border: #dde2e8; --cds-shadow-popover: 0 4px 16px rgba(23,32,42,.14); --cds-text-secondary: #5d6b7a; --cds-dur-slow: .3s;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --color-bg: #12171c; --color-panel: #1b2229; --color-fg: #e8edf2; --color-fg-muted: #9aa7b4;
+  --color-border-line: #2c3640; --color-ok: #5fc48f; --color-warn: #e0a341; --color-bad: #f0776e;
+  --s1: #f0814f; --s2: #6fb0e0; --s3: #8fc48d; --s4: #b994d6; --s5: #dcb84a; --s6: #6cc4c4; --s7: #d67fa0; --s8: #a3adb8;
+  --cds-chart-muted: #4a5663; --cds-chart-grid: #26303a; --cds-chart-axis: #5d6b7a; --cds-chart-reference: #9aa7b4;
+  --cds-surface-popover: #232c35; --cds-border: #33404c; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.5); --cds-text-secondary: #9aa7b4;
+  color-scheme: dark;
+} }
+body { margin: 0; background: var(--color-bg); color: var(--color-fg); }
+#dash-root { max-width: 76rem; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 2.5rem); padding-block: 2rem 3rem; }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+// Minimal stand-in for the data layer the page was written against: data is embedded, nothing is fetched.
+window.dash = (() => {
+  const DATA = {"capacity":[{"unit":"Pelletizing plant","business":"Pellets business","site":"Site 1","process":"Iron ore pellets","capacity_mtpa":6.0,"status":"Operating","since":"2025"},{"unit":"DRI/HBI plant (2 modules)","business":"Greenfield DRI venture","site":"Site 2","process":"Hot briquetted iron","capacity_mtpa":5.0,"status":"Under construction","since":"2027 (target)"},{"unit":"Plant A steel melt shop","business":"Steel business A","site":"Site 1","process":"EAF + LF + VD","capacity_mtpa":2.4,"status":"Operating","since":"2014"},{"unit":"Plant A DRI plant","business":"Steel business A","site":"Site 1","process":"Gas-based DRI","capacity_mtpa":2.0,"status":"Operating","since":"2010"},{"unit":"Plant A rebar mill","business":"Steel business A","site":"Site 1","process":"Rebars 8-40 mm","capacity_mtpa":1.4,"status":"Operating","since":"2016"},{"unit":"Plant B steel melt shop","business":"Steel business B","site":"Site 1","process":"75 t EAF + LRF","capacity_mtpa":0.7,"status":"Operating","since":"-"},{"unit":"Plant B rolling mill","business":"Steel business B","site":"Site 1","process":"Rebars","capacity_mtpa":0.5,"status":"Operating","since":"-"},{"unit":"Plant B wire rod mill","business":"Steel business B","site":"Site 1","process":"Wire rods 5.5-16 mm","capacity_mtpa":0.5,"status":"Operating","since":"-"}],"production_monthly":[{"month":"2025-10-01","unit":"Plant A DRI plant","stage":"Ironmaking","product":"DRI","output_kt":156.3,"capacity_kt":166.7},{"month":"2025-10-01","unit":"Pelletizing plant","stage":"Ironmaking","product":"Pellets","output_kt":233.2,"capacity_kt":500.0},{"month":"2025-10-01","unit":"Plant A steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":177.6,"capacity_kt":200.0},{"month":"2025-10-01","unit":"Plant B steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":48.2,"capacity_kt":58.3},{"month":"2025-10-01","unit":"Plant A rebar mill","stage":"Rolling","product":"Rebars","output_kt":132.5,"capacity_kt":116.7},{"month":"2025-10-01","unit":"Plant B rolling mill","stage":"Rolling","product":"Rebars","output_kt":33.7,"capacity_kt":41.7},{"month":"2025-10-01","unit":"Plant B wire rod mill","stage":"Rolling","product":"Wire rods","output_kt":31.6,"capacity_kt":41.7},{"month":"2025-11-01","unit":"Plant A DRI plant","stage":"Ironmaking","product":"DRI","output_kt":152.7,"capacity_kt":166.7},{"month":"2025-11-01","unit":"Pelletizing plant","stage":"Ironmaking","product":"Pellets","output_kt":258.8,"capacity_kt":500.0},{"month":"2025-11-01","unit":"Plant A steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":176.7,"capacity_kt":200.0},{"month":"2025-11-01","unit":"Plant B steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":48.7,"capacity_kt":58.3},{"month":"2025-11-01","unit":"Plant A rebar mill","stage":"Rolling","product":"Rebars","output_kt":132.0,"capacity_kt":116.7},{"month":"2025-11-01","unit":"Plant B rolling mill","stage":"Rolling","product":"Rebars","output_kt":32.7,"capacity_kt":41.7},{"month":"2025-11-01","unit":"Plant B wire rod mill","stage":"Rolling","product":"Wire rods","output_kt":30.6,"capacity_kt":41.7},{"month":"2025-12-01","unit":"Plant A DRI plant","stage":"Ironmaking","product":"DRI","output_kt":154.8,"capacity_kt":166.7},{"month":"2025-12-01","unit":"Pelletizing plant","stage":"Ironmaking","product":"Pellets","output_kt":280.8,"capacity_kt":500.0},{"month":"2025-12-01","unit":"Plant A steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":175.2,"capacity_kt":200.0},{"month":"2025-12-01","unit":"Plant B steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":48.8,"capacity_kt":58.3},{"month":"2025-12-01","unit":"Plant A rebar mill","stage":"Rolling","product":"Rebars","output_kt":131.8,"capacity_kt":116.7},{"month":"2025-12-01","unit":"Plant B rolling mill","stage":"Rolling","product":"Rebars","output_kt":32.0,"capacity_kt":41.7},{"month":"2025-12-01","unit":"Plant B wire rod mill","stage":"Rolling","product":"Wire rods","output_kt":31.1,"capacity_kt":41.7},{"month":"2026-01-01","unit":"Plant A DRI plant","stage":"Ironmaking","product":"DRI","output_kt":160.0,"capacity_kt":166.7},{"month":"2026-01-01","unit":"Pelletizing plant","stage":"Ironmaking","product":"Pellets","output_kt":297.1,"capacity_kt":500.0},{"month":"2026-01-01","unit":"Plant A steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":179.8,"capacity_kt":200.0},{"month":"2026-01-01","unit":"Plant B steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":51.4,"capacity_kt":58.3},{"month":"2026-01-01","unit":"Plant A rebar mill","stage":"Rolling","product":"Rebars","output_kt":132.0,"capacity_kt":116.7},{"month":"2026-01-01","unit":"Plant B rolling mill","stage":"Rolling","product":"Rebars","output_kt":33.2,"capacity_kt":41.7},{"month":"2026-01-01","unit":"Plant B wire rod mill","stage":"Rolling","product":"Wire rods","output_kt":30.7,"capacity_kt":41.7},{"month":"2026-02-01","unit":"Plant A DRI plant","stage":"Ironmaking","product":"DRI","output_kt":158.2,"capacity_kt":166.7},{"month":"2026-02-01","unit":"Pelletizing plant","stage":"Ironmaking","product":"Pellets","output_kt":322.0,"capacity_kt":500.0},{"month":"2026-02-01","unit":"Plant A steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":183.3,"capacity_kt":200.0},{"month":"2026-02-01","unit":"Plant B steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":49.7,"capacity_kt":58.3},{"month":"2026-02-01","unit":"Plant A rebar mill","stage":"Rolling","product":"Rebars","output_kt":131.0,"capacity_kt":116.7},{"month":"2026-02-01","unit":"Plant B rolling mill","stage":"Rolling","product":"Rebars","output_kt":34.3,"capacity_kt":41.7},{"month":"2026-02-01","unit":"Plant B wire rod mill","stage":"Rolling","product":"Wire rods","output_kt":30.6,"capacity_kt":41.7},{"month":"2026-03-01","unit":"Plant A DRI plant","stage":"Ironmaking","product":"DRI","output_kt":150.8,"capacity_kt":166.7},{"month":"2026-03-01","unit":"Pelletizing plant","stage":"Ironmaking","product":"Pellets","output_kt":346.7,"capacity_kt":500.0},{"month":"2026-03-01","unit":"Plant A steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":175.8,"capacity_kt":200.0},{"month":"2026-03-01","unit":"Plant B steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":48.6,"capacity_kt":58.3},{"month":"2026-03-01","unit":"Plant A rebar mill","stage":"Rolling","product":"Rebars","output_kt":127.3,"capacity_kt":116.7},{"month":"2026-03-01","unit":"Plant B rolling mill","stage":"Rolling","product":"Rebars","output_kt":32.7,"capacity_kt":41.7},{"month":"2026-03-01","unit":"Plant B wire rod mill","stage":"Rolling","product":"Wire rods","output_kt":29.1,"capacity_kt":41.7},{"month":"2026-04-01","unit":"Plant A DRI plant","stage":"Ironmaking","product":"DRI","output_kt":144.8,"capacity_kt":166.7},{"month":"2026-04-01","unit":"Pelletizing plant","stage":"Ironmaking","product":"Pellets","output_kt":355.5,"capacity_kt":500.0},{"month":"2026-04-01","unit":"Plant A steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":166.7,"capacity_kt":200.0},{"month":"2026-04-01","unit":"Plant B steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":28.4,"capacity_kt":58.3},{"month":"2026-04-01","unit":"Plant A rebar mill","stage":"Rolling","product":"Rebars","output_kt":121.2,"capacity_kt":116.7},{"month":"2026-04-01","unit":"Plant B rolling mill","stage":"Rolling","product":"Rebars","output_kt":31.2,"capacity_kt":41.7},{"month":"2026-04-01","unit":"Plant B wire rod mill","stage":"Rolling","product":"Wire rods","output_kt":29.5,"capacity_kt":41.7},{"month":"2026-05-01","unit":"Plant A DRI plant","stage":"Ironmaking","product":"DRI","output_kt":155.3,"capacity_kt":166.7},{"month":"2026-05-01","unit":"Pelletizing plant","stage":"Ironmaking","product":"Pellets","output_kt":377.0,"capacity_kt":500.0},{"month":"2026-05-01","unit":"Plant A steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":178.6,"capacity_kt":200.0},{"month":"2026-05-01","unit":"Plant B steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":48.8,"capacity_kt":58.3},{"month":"2026-05-01","unit":"Plant A rebar mill","stage":"Rolling","product":"Rebars","output_kt":135.4,"capacity_kt":116.7},{"month":"2026-05-01","unit":"Plant B rolling mill","stage":"Rolling","product":"Rebars","output_kt":34.0,"capacity_kt":41.7},{"month":"2026-05-01","unit":"Plant B wire rod mill","stage":"Rolling","product":"Wire rods","output_kt":31.3,"capacity_kt":41.7},{"month":"2026-06-01","unit":"Plant A DRI plant","stage":"Ironmaking","product":"DRI","output_kt":148.9,"capacity_kt":166.7},{"month":"2026-06-01","unit":"Pelletizing plant","stage":"Ironmaking","product":"Pellets","output_kt":405.5,"capacity_kt":500.0},{"month":"2026-06-01","unit":"Plant A steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":172.8,"capacity_kt":200.0},{"month":"2026-06-01","unit":"Plant B steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":47.7,"capacity_kt":58.3},{"month":"2026-06-01","unit":"Plant A rebar mill","stage":"Rolling","product":"Rebars","output_kt":131.8,"capacity_kt":116.7},{"month":"2026-06-01","unit":"Plant B rolling mill","stage":"Rolling","product":"Rebars","output_kt":32.9,"capacity_kt":41.7},{"month":"2026-06-01","unit":"Plant B wire rod mill","stage":"Rolling","product":"Wire rods","output_kt":30.3,"capacity_kt":41.7},{"month":"2026-07-01","unit":"Plant A DRI plant","stage":"Ironmaking","product":"DRI","output_kt":145.7,"capacity_kt":166.7},{"month":"2026-07-01","unit":"Pelletizing plant","stage":"Ironmaking","product":"Pellets","output_kt":428.6,"capacity_kt":500.0},{"month":"2026-07-01","unit":"Plant A steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":170.2,"capacity_kt":200.0},{"month":"2026-07-01","unit":"Plant B steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":44.8,"capacity_kt":58.3},{"month":"2026-07-01","unit":"Plant A rebar mill","stage":"Rolling","product":"Rebars","output_kt":118.1,"capacity_kt":116.7},{"month":"2026-07-01","unit":"Plant B rolling mill","stage":"Rolling","product":"Rebars","output_kt":30.7,"capacity_kt":41.7},{"month":"2026-07-01","unit":"Plant B wire rod mill","stage":"Rolling","product":"Wire rods","output_kt":28.3,"capacity_kt":41.7},{"month":"2026-08-01","unit":"Plant A DRI plant","stage":"Ironmaking","product":"DRI","output_kt":143.2,"capacity_kt":166.7},{"month":"2026-08-01","unit":"Pelletizing plant","stage":"Ironmaking","product":"Pellets","output_kt":451.7,"capacity_kt":500.0},{"month":"2026-08-01","unit":"Plant A steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":173.0,"capacity_kt":200.0},{"month":"2026-08-01","unit":"Plant B steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":45.5,"capacity_kt":58.3},{"month":"2026-08-01","unit":"Plant A rebar mill","stage":"Rolling","product":"Rebars","output_kt":124.0,"capacity_kt":116.7},{"month":"2026-08-01","unit":"Plant B rolling mill","stage":"Rolling","product":"Rebars","output_kt":31.1,"capacity_kt":41.7},{"month":"2026-08-01","unit":"Plant B wire rod mill","stage":"Rolling","product":"Wire rods","output_kt":29.7,"capacity_kt":41.7},{"month":"2026-09-01","unit":"Plant A DRI plant","stage":"Ironmaking","product":"DRI","output_kt":154.6,"capacity_kt":166.7},{"month":"2026-09-01","unit":"Pelletizing plant","stage":"Ironmaking","product":"Pellets","output_kt":453.5,"capacity_kt":500.0},{"month":"2026-09-01","unit":"Plant A steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":177.3,"capacity_kt":200.0},{"month":"2026-09-01","unit":"Plant B steel melt shop","stage":"Steelmaking","product":"Billets","output_kt":49.2,"capacity_kt":58.3},{"month":"2026-09-01","unit":"Plant A rebar mill","stage":"Rolling","product":"Rebars","output_kt":128.8,"capacity_kt":116.7},{"month":"2026-09-01","unit":"Plant B rolling mill","stage":"Rolling","product":"Rebars","output_kt":33.5,"capacity_kt":41.7},{"month":"2026-09-01","unit":"Plant B wire rod mill","stage":"Rolling","product":"Wire rods","output_kt":31.6,"capacity_kt":41.7}],"operating_kpis":[{"month":"2025-10-01","dri_energy_gj_per_t":9.54,"electrode_kg_per_t":1.0,"tap_to_tap_min":40.3,"co2_t_per_t_steel":1.24,"ltifr":0.11},{"month":"2025-11-01","dri_energy_gj_per_t":9.48,"electrode_kg_per_t":0.99,"tap_to_tap_min":39.6,"co2_t_per_t_steel":1.245,"ltifr":0.13},{"month":"2025-12-01","dri_energy_gj_per_t":9.47,"electrode_kg_per_t":1.0,"tap_to_tap_min":40.0,"co2_t_per_t_steel":1.233,"ltifr":0.17},{"month":"2026-01-01","dri_energy_gj_per_t":9.56,"electrode_kg_per_t":0.98,"tap_to_tap_min":39.4,"co2_t_per_t_steel":1.233,"ltifr":0.13},{"month":"2026-02-01","dri_energy_gj_per_t":9.47,"electrode_kg_per_t":1.01,"tap_to_tap_min":38.3,"co2_t_per_t_steel":1.222,"ltifr":0.12},{"month":"2026-03-01","dri_energy_gj_per_t":9.54,"electrode_kg_per_t":1.02,"tap_to_tap_min":38.4,"co2_t_per_t_steel":1.22,"ltifr":0.09},{"month":"2026-04-01","dri_energy_gj_per_t":9.53,"electrode_kg_per_t":1.02,"tap_to_tap_min":38.3,"co2_t_per_t_steel":1.22,"ltifr":0.12},{"month":"2026-05-01","dri_energy_gj_per_t":9.42,"electrode_kg_per_t":1.01,"tap_to_tap_min":38.5,"co2_t_per_t_steel":1.22,"ltifr":0.11},{"month":"2026-06-01","dri_energy_gj_per_t":9.39,"electrode_kg_per_t":0.98,"tap_to_tap_min":37.5,"co2_t_per_t_steel":1.221,"ltifr":0.14},{"month":"2026-07-01","dri_energy_gj_per_t":9.48,"electrode_kg_per_t":0.97,"tap_to_tap_min":37.4,"co2_t_per_t_steel":1.215,"ltifr":0.14},{"month":"2026-08-01","dri_energy_gj_per_t":9.38,"electrode_kg_per_t":0.98,"tap_to_tap_min":37.3,"co2_t_per_t_steel":1.208,"ltifr":0.12},{"month":"2026-09-01","dri_energy_gj_per_t":9.37,"electrode_kg_per_t":0.97,"tap_to_tap_min":37.9,"co2_t_per_t_steel":1.189,"ltifr":0.13}],"sales_by_market":[{"market":"Domestic market","region":"Domestic","kt_last_12m":612.0},{"market":"United Arab Emirates","region":"GCC","kt_last_12m":498.0},{"market":"Saudi Arabia","region":"GCC","kt_last_12m":356.0},{"market":"Qatar","region":"GCC","kt_last_12m":142.0},{"market":"Kuwait","region":"GCC","kt_last_12m":96.0},{"market":"East Africa","region":"Africa","kt_last_12m":174.0},{"market":"Yemen","region":"Middle East","kt_last_12m":88.0},{"market":"Europe","region":"Europe","kt_last_12m":121.0},{"market":"Americas","region":"Americas","kt_last_12m":64.0}],"circular_economy":[{"use":"Road aggregates (0-37 mm)","kt_last_12m":214.0},{"use":"Cement clinker substitute","kt_last_12m":132.0},{"use":"Blocks and pavers","kt_last_12m":58.0},{"use":"Internal heavy-duty roads","kt_last_12m":41.0},{"use":"Recycled to pellet plant","kt_last_12m":76.0}],"greenfield_project":[{"milestone":"Jetty agreement with port authority","package":"Marine","target":"2023-10","progress_pct":100,"status":"Done"},{"milestone":"Long-term natural gas supply secured","package":"Utilities","target":"2024-06","progress_pct":100,"status":"Done"},{"milestone":"Berthing channel dry excavation","package":"Marine","target":"2026-03","progress_pct":100,"status":"Done"},{"milestone":"Access channel CSD dredging","package":"Marine","target":"2026-12","progress_pct":68,"status":"On track"},{"milestone":"DRI module 1 (2.5 MTPA) civil & structure","package":"Process","target":"2026-11","progress_pct":74,"status":"On track"},{"milestone":"DRI module 1 equipment erection","package":"Process","target":"2027-04","progress_pct":31,"status":"At risk"},{"milestone":"DRI module 2 (2.5 MTPA) civil & structure","package":"Process","target":"2027-06","progress_pct":22,"status":"On track"},{"milestone":"Module 1 hot commissioning","package":"Commissioning","target":"2027-09","progress_pct":0,"status":"Not started"}]};
+  const calcs = {}, listeners = [];
+  let params = { stage: 'Steelmaking' };
+  const data = (id) => {
+    if (DATA[id]) return { status: 'ok', data: DATA[id] };
+    if (calcs[id]) return { status: 'ok', data: calcs[id].fn(...calcs[id].inputs.map((i) => data(i).data)) };
+    return { status: 'missing', data: [] };
+  };
+  const run = () => listeners.forEach((fn) => fn());
+  let timer; window.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(run, 120); });
+  return {
+    data, calc: (id, def) => { calcs[id] = def; },
+    onData: (fn) => { listeners.push(fn); fn(); },
+    params: () => params, setParams: (p) => { params = { ...params, ...p }; run(); },
+    setLink: (name) => { try { history.replaceState(null, '', '#' + name); } catch (e) {} },
+    colors: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `var(--s${n})`),
+  };
+})();
+</script>
+<style id="aim-css">
+.md-open{margin-top:8px;align-self:flex-start;background:#8B0000;color:#fff;border:0;border-radius:999px;padding:5px 12px;font-weight:700;font-size:10.5px;letter-spacing:.04em;cursor:pointer}
+.md-open:hover{background:#A50F0F}
+.md-wrap{position:fixed;inset:0;background:rgba(20,20,22,.38);z-index:900;display:none}
+.md-wrap.open{display:block}
+.md-panel{position:absolute;top:0;right:0;bottom:0;width:min(560px,100%);background:#fff;box-shadow:-18px 0 40px rgba(0,0,0,.25);overflow-y:auto;padding:14px 22px 26px;color:#2B2D31}
+.md-bar-top{display:flex;justify-content:space-between;align-items:center}
+.md-x{border:0;background:none;font-size:26px;line-height:1;cursor:pointer;color:#555}
+.md-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-top:10px}
+.md-label{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#6B7280}
+.md-val{font-size:30px;font-weight:700;color:#8B0000;margin-top:2px}
+.md-delta{font-size:14px;font-weight:700;margin-left:6px}
+.md-delta.up,.md-bc.up{color:#2E8B57}
+.md-delta.down,.md-bc.down{color:#C0392B}
+.md-per{font-size:12px;color:#6B7280}
+.md-follow{border:1.5px solid #8B0000;color:#8B0000;background:#fff;border-radius:999px;padding:7px 14px;font-weight:700;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.md-follow.on{background:#8B0000;color:#fff}
+.md-seg{display:flex;gap:4px;background:#F1F2F4;border-radius:8px;padding:3px;margin:14px 0 4px}
+.md-seg button{flex:1;border:0;background:none;border-radius:6px;padding:6px 8px;font-size:12px;font-weight:600;color:#4B5058;cursor:pointer}
+.md-seg button.on{background:#fff;color:#8B0000;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.md-h{font-size:13px;font-weight:700;margin:16px 0 8px;color:#2B2D31}
+.md-h span{font-weight:400;color:#6B7280;margin-left:6px;font-size:12px}
+.md-h .md-on{color:#2E8B57;font-weight:700}
+.md-ins{list-style:none;display:flex;flex-direction:column;gap:8px;padding:0;margin:0}
+.md-card{display:flex;gap:10px;border:1px solid #E6E7EA;border-left:4px solid #9AA0A6;border-radius:8px;padding:10px 12px}
+.md-card.t-good{border-left-color:#2E8B57}
+.md-card.t-bad{border-left-color:#C0392B}
+.md-card.t-warn{border-left-color:#B8860B}
+.md-card.t-info{border-left-color:#2E6FA8}
+.md-ic{font-size:18px;line-height:1.2;width:22px;text-align:center}
+.md-k{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#8A9099}
+.md-head{font-size:14px;font-weight:700;margin:1px 0 2px}
+.md-txt{font-size:12.5px;color:#4B5058;line-height:1.45}
+.md-bars{display:flex;flex-direction:column;gap:6px}
+.md-bar{display:grid;grid-template-columns:150px 1fr 86px 44px;gap:8px;align-items:center;font-size:12px}
+.md-bn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.md-bt{height:9px;background:#F1F2F4;border-radius:5px;overflow:hidden}
+.md-bt i{display:block;height:100%;background:#B22222;border-radius:5px}
+.md-bv{text-align:right;font-weight:600}
+.md-bc{text-align:right;font-weight:700}
+.md-mail{border:1px solid #E6E7EA;border-radius:10px;padding:12px 14px;background:#FAFAFB;font-size:12.5px}
+.md-mh{color:#6B7280;font-size:11.5px}
+.md-ms{font-weight:700;font-size:14px;margin:4px 0 6px}
+.md-mail ul{margin:0 0 6px 18px}
+.md-mf{color:#8B0000;font-weight:700;font-size:12px}
+@media(max-width:560px){.md-bar{grid-template-columns:100px 1fr 70px 40px}}
+</style>
+</head>
+<body>
+<div id="dash-root">
+<style>
+.stl { display: flex; flex-direction: column; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); color: var(--color-fg); font-size: var(--cds-font-size-body); font-variant-numeric: tabular-nums; }
+.stl-head { display: flex; flex-direction: column; gap: var(--cds-gap-xs); }
+.stl-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; text-wrap: balance; }
+.stl-take { margin: 0; max-width: 46rem; line-height: 1.5; }
+.stl-take .stl-n { font-weight: var(--cds-font-weight-medium); }
+.stl-note { margin: 0; max-width: 46rem; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); line-height: 1.5; }
+.stl-note .stl-flag { display: inline-block; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 0 var(--cds-pad-xs); margin-right: var(--cds-gap-xs); color: var(--color-warn); }
+.stl [hidden] { display: none !important; }
+.stl-tabs { display: flex; gap: var(--cds-gap-lg); border-bottom: 1px solid var(--color-border-line); overflow-x: auto; }
+.stl-tabs button { font: inherit; color: var(--color-fg-muted); background: transparent; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: var(--cds-pad-sm) 0; cursor: pointer; white-space: nowrap; }
+.stl-tabs button:hover { color: var(--color-fg); }
+.stl-tabs button[aria-selected=true] { color: var(--color-fg); border-bottom-color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+.stl-tabs button:focus-visible { outline: 2px solid var(--color-fg); outline-offset: -2px; }
+.stl-page { display: flex; flex-direction: column; gap: var(--cds-gap-xl); }
+.stl-sec { display: flex; flex-direction: column; gap: var(--cds-gap-md); }
+.stl-h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; }
+.stl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--cds-gap-md); }
+.stl-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr)); gap: var(--cds-gap-md); }
+.stl-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: flex; flex-direction: column; gap: var(--cds-gap-sm); min-width: 0; container-type: inline-size; }
+.stl-card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--cds-gap-sm); }
+.stl-card-title { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; }
+.stl-card-note { margin: 0; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); line-height: 1.45; }
+.stl-tile-label { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.stl-big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 2rem; line-height: 1.15; }
+.stl-sub { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.stl-good { color: var(--color-ok); }
+.stl-bad { color: var(--color-bad); }
+.stl [data-dash-source-state=empty] { color: transparent; }
+.stl [data-dash-source-state=refreshing] { opacity: .5; transition: opacity var(--cds-dur-slow); }
+
+.stl-seg { display: inline-flex; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); overflow: hidden; }
+.stl-seg button { font: inherit; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); background: transparent; border: 0; border-left: 1px solid var(--color-border-line); padding: var(--cds-pad-xs) var(--cds-pad-sm); cursor: pointer; }
+.stl-seg button:first-child { border-left: 0; }
+.stl-seg button[aria-pressed=true] { background: var(--color-bg); color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+.stl-seg button:focus-visible { outline: 2px solid var(--color-fg); outline-offset: -2px; }
+
+.stl-chart { position: relative; min-height: 310px; }
+.stl-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs) var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); min-height: 1.4em; }
+.stl-legend span { display: inline-flex; align-items: center; gap: var(--cds-gap-xs); }
+.stl-sw { width: .625rem; height: .625rem; border-radius: 2px; display: inline-block; flex: none; }
+.stl-chart svg { display: block; overflow: visible; }
+.stl-tick { font-size: var(--cds-font-size-caption); fill: var(--color-fg-muted); }
+.stl-endlabel { font-size: var(--cds-font-size-caption); fill: var(--color-fg); }
+.stl-tip { position: absolute; top: 2rem; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); border-radius: var(--cds-radius); box-shadow: var(--cds-shadow-popover); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); pointer-events: none; white-space: nowrap; z-index: 2; display: flex; flex-direction: column; gap: 2px; }
+.stl-tip-date { color: var(--cds-text-secondary); }
+.stl-tip-row { display: flex; align-items: center; gap: var(--cds-gap-xs); }
+.stl-tip-row .stl-tip-val { margin-left: auto; padding-left: var(--cds-pad-sm); }
+
+.stl-bars { display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+.stl-bar-row { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) var(--valw, 5.5rem); align-items: center; gap: var(--cds-gap-xs) var(--cds-gap-sm); }
+.stl-bar-label { min-width: 0; line-height: 1.3; }
+.stl-bar-sub { display: block; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.stl-bar-track { position: relative; height: 1rem; }
+.stl-bar-fill { height: 100%; border-radius: 4px; min-width: 2px; }
+.stl-bar-fill.is-planned { background-image: repeating-linear-gradient(135deg, transparent 0 5px, var(--color-panel) 5px 8px); }
+.stl-bar-ref { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 1px dashed var(--cds-chart-reference); }
+.stl-bar-val { text-align: right; white-space: nowrap; }
+@container (max-width: 26rem) {
+  .stl-bar-row { grid-template-columns: minmax(0, 1fr) var(--valw, 5.5rem); }
+  .stl-bar-label { grid-column: 1 / -1; }
+}
+
+.stl-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr)); gap: var(--cds-gap-md); }
+.stl-kpi-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--cds-gap-xs) var(--cds-gap-sm); }
+.stl-kpi-val { font-family: var(--font-anthropic-serif); font-size: 1.5rem; line-height: 1.15; }
+.stl-spark { min-height: 48px; position: relative; }
+.stl-spark svg { display: block; overflow: visible; }
+
+.stl-tablewrap { overflow-x: auto; }
+.stl-table { width: 100%; border-collapse: collapse; min-width: 34rem; }
+.stl-table th { text-align: left; font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+.stl-table td { padding: var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); vertical-align: middle; }
+.stl-table tr:last-child td { border-bottom: 0; }
+.stl-table .stl-num { text-align: right; }
+.stl-table td.stl-prog { min-width: 8rem; text-align: right; background-image: linear-gradient(var(--cds-chart-muted), var(--cds-chart-muted)); background-repeat: no-repeat; background-position: left var(--cds-pad-sm) bottom .3rem; background-size: calc((100% - 2 * var(--cds-pad-sm)) * var(--p, 0)) 3px; }
+.stl-table td.stl-st { white-space: nowrap; }
+.stl-table td.stl-st::before { content: ""; display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; margin-right: var(--cds-gap-xs); }
+.stl-st-done { color: var(--color-ok); }
+.stl-st-risk { color: var(--color-warn); }
+.stl-st-idle { color: var(--color-fg-muted); }
+
+.stl-fail { display: flex; align-items: center; justify-content: center; gap: var(--cds-gap-xs); min-height: inherit; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.stl-fail-dot { width: .375rem; height: .375rem; border-radius: 50%; background: var(--color-bad); }
+</style>
+
+<div class="stl">
+  <header class="stl-head">
+    <h1 class="stl-title">Steel plant network operations</h1>
+    <p class="stl-take">The melt shops ran at <span class="stl-n" data-source="headline" data-field="crude_util_pct" data-row="0" data-fmt="pct">—</span> of their 3.1 MTPA rated capacity over the last 12 months, while the new pellet plant reached <span class="stl-n" data-source="headline" data-field="pellet_util_pct" data-row="0" data-fmt="pct">—</span> of its rated monthly output in <span data-source="headline" data-field="latest_month" data-row="0" data-fmt="month">—</span>.</p>
+    <p class="stl-note"><span class="stl-flag">Sample data</span>Every figure on this page is synthetic and illustrative; it does not describe any real company. Built by ALGOR Consulting Group. <a href="https://calendar.app.google/xiyrXcRKc4dQfyF88" target="_blank" rel="noopener">Book a call</a></p>
+  </header>
+
+  <div class="stl-tabs" role="tablist" aria-label="Dashboard pages">
+    <button type="button" role="tab" id="tab-operations" data-tab="operations" aria-controls="operations">Operations</button>
+    <button type="button" role="tab" id="tab-performance" data-tab="performance" aria-controls="performance">Efficiency and markets</button>
+    <button type="button" role="tab" id="tab-project" data-tab="project" aria-controls="project">Greenfield project</button>
+  </div>
+
+  <div class="stl-page" id="operations" role="tabpanel" aria-labelledby="tab-operations">
+  <section class="stl-tiles" id="headline">
+    <div class="stl-card">
+      <span class="stl-tile-label">Crude steel · last 12 months</span>
+      <span class="stl-big" data-source="headline" data-field="crude_12m_mt" data-row="0" data-fmt="mt">—</span>
+      <span class="stl-sub"><span data-source="headline" data-field="crude_util_pct" data-row="0" data-fmt="pct">—</span> of rated capacity</span>
+      <span class="stl-sub"><span data-source="headline" data-field="crude_mom_pct" data-row="0" data-fmt="dpct" data-good="up">—</span> latest month vs the month before</span>
+    </div>
+    <div class="stl-card">
+      <span class="stl-tile-label">Rolled products · last 12 months</span>
+      <span class="stl-big" data-source="headline" data-field="rolled_12m_mt" data-row="0" data-fmt="mt">—</span>
+      <span class="stl-sub"><span data-source="headline" data-field="rolled_util_pct" data-row="0" data-fmt="pct">—</span> of rated capacity</span>
+      <span class="stl-sub"><span data-source="headline" data-field="rolled_mom_pct" data-row="0" data-fmt="dpct" data-good="up">—</span> latest month vs the month before</span>
+    </div>
+    <div class="stl-card">
+      <span class="stl-tile-label">Pellets · <span data-source="headline" data-field="latest_month" data-row="0" data-fmt="month">—</span></span>
+      <span class="stl-big" data-source="headline" data-field="pellet_latest_kt" data-row="0" data-fmt="kt">—</span>
+      <span class="stl-sub"><span data-source="headline" data-field="pellet_util_pct" data-row="0" data-fmt="pct">—</span> of rated monthly output</span>
+      <span class="stl-sub"><span data-source="headline" data-field="pellet_mom_pct" data-row="0" data-fmt="dpct" data-good="up">—</span> vs the month before</span>
+    </div>
+    <div class="stl-card">
+      <span class="stl-tile-label">CO₂ intensity · latest month</span>
+      <span class="stl-big" data-source="kpi_latest" data-field="latest" data-where="metric=co2_t_per_t_steel" data-fmt="co2">—</span>
+      <span class="stl-sub">tonnes of CO₂ per tonne of crude steel</span>
+      <span class="stl-sub"><span data-source="kpi_latest" data-field="change_pct" data-where="metric=co2_t_per_t_steel" data-fmt="dpct" data-good="down">—</span> vs 11 months earlier</span>
+    </div>
+  </section>
+
+  <section class="stl-sec" id="production">
+    <h2 class="stl-h2">Production</h2>
+    <div class="stl-card" id="trend">
+      <div class="stl-card-head">
+        <div>
+          <h3 class="stl-card-title">Monthly output by unit</h3>
+          <p class="stl-card-note">Thousand tonnes per month. Pick a stage of the mine-to-metal chain.</p>
+        </div>
+        <div class="stl-seg" role="group" aria-label="Stage">
+          <button type="button" data-stage="Ironmaking">Ironmaking</button>
+          <button type="button" data-stage="Steelmaking">Steelmaking</button>
+          <button type="button" data-stage="Rolling">Rolling</button>
+        </div>
+      </div>
+      <div class="stl-chart dash-skeleton" id="trend-chart" data-source="production_monthly"></div>
+    </div>
+    <div class="stl-grid">
+      <div class="stl-card" id="utilisation">
+        <h3 class="stl-card-title">Capacity utilisation, last 12 months</h3>
+        <p class="stl-card-note">Output as a share of rated capacity. The dashed line is 100%; a unit past it is running above its nameplate.</p>
+        <div class="stl-bars dash-skeleton" id="util-bars" data-source="utilisation" style="min-height: 15rem"></div>
+      </div>
+      <div class="stl-card" id="capacity">
+        <h3 class="stl-card-title">Rated capacity by unit</h3>
+        <p class="stl-card-note">Million tonnes per year, as published by the company. Hatched bars are under construction.</p>
+        <div class="stl-bars dash-skeleton" id="cap-bars" data-source="capacity" style="min-height: 17rem"></div>
+      </div>
+    </div>
+  </section>
+
+  </div>
+
+  <div class="stl-page" id="performance" role="tabpanel" aria-labelledby="tab-performance" hidden>
+  <section class="stl-sec" id="efficiency">
+    <h2 class="stl-h2">Efficiency and safety</h2>
+    <div class="stl-kpis" id="kpi-cards"></div>
+  </section>
+
+  <section class="stl-sec" id="markets">
+    <h2 class="stl-h2">Markets and circular economy</h2>
+    <div class="stl-grid">
+      <div class="stl-card" id="sales">
+        <h3 class="stl-card-title">Finished steel sales by market</h3>
+        <p class="stl-card-note">Thousand tonnes over the last 12 months, with each market's share of the total. Export markets are highlighted.</p>
+        <div class="stl-bars dash-skeleton" id="sales-bars" data-source="market_share" style="min-height: 17rem; --valw: 8.5rem"></div>
+      </div>
+      <div class="stl-card" id="slag">
+        <h3 class="stl-card-title">Steel slag and by-products put to use</h3>
+        <p class="stl-card-note">Thousand tonnes over the last 12 months, by where the processed EAF and ladle-furnace slag, mill scale and fines went.</p>
+        <div class="stl-bars dash-skeleton" id="slag-bars" data-source="circular_economy" style="min-height: 10rem"></div>
+      </div>
+    </div>
+  </section>
+
+  </div>
+
+  <div class="stl-page" id="project" role="tabpanel" aria-labelledby="tab-project" hidden>
+  <section class="stl-sec" id="greenfield">
+    <h2 class="stl-h2">Greenfield 5 MTPA DRI/HBI project</h2>
+    <div class="stl-card">
+      <h3 class="stl-card-title">Milestone tracker</h3>
+      <p class="stl-card-note">Hydrogen-ready plant in two 2.5 MTPA modules with a dedicated jetty, targeted for commissioning in 2027.</p>
+      <div class="stl-tablewrap">
+        <table class="stl-table" id="greenfield-table" data-source="greenfield_project" data-row-key="milestone">
+          <thead><tr>
+            <th data-field="milestone">Milestone</th>
+            <th data-field="package">Package</th>
+            <th data-field="target">Target</th>
+            <th data-field="progress_pct" class="stl-num">Progress</th>
+            <th data-field="status">Status</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+  </div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const fmt0 = d3.format(',.0f');
+const monthFmt = d3.utcFormat('%b %Y');
+const signed = (v) => (v > 0 ? '+' : '') + Number(v).toFixed(1) + '%';
+const F = {
+  mt: (v) => Number(v).toFixed(2) + ' Mt',
+  kt: (v) => fmt0(v) + ' kt',
+  pct: (v) => fmt0(v) + '%',
+  dpct: signed,
+  co2: (v) => Number(v).toFixed(2),
+  month: (v) => monthFmt(new Date(v)),
+};
+const r1 = (v) => Math.round(v * 10) / 10;
+
+dash.calc('headline', {
+  title: 'Headline output figures',
+  description: 'Totals, share of rated capacity and month-on-month change for crude steel, rolled products and pellets.',
+  inputs: ['production_monthly'],
+  fn: (production_monthly) => {
+    const months = [...new Set(production_monthly.map((r) => r.month))].sort();
+    const latest = months[months.length - 1], before = months[months.length - 2];
+    const sum = (pick, col, month) => production_monthly
+      .filter((r) => pick(r) && (!month || r.month === month))
+      .reduce((s, r) => s + Number(r[col]), 0);
+    const crude = (r) => r.stage === 'Steelmaking';
+    const rolled = (r) => r.stage === 'Rolling';
+    const pellet = (r) => r.product === 'Pellets';
+    const mom = (pick) => Math.round((sum(pick, 'output_kt', latest) / sum(pick, 'output_kt', before) - 1) * 1000) / 10;
+    return [{
+      latest_month: latest,
+      crude_12m_mt: Math.round(sum(crude, 'output_kt') / 10) / 100,
+      crude_util_pct: Math.round(sum(crude, 'output_kt') / sum(crude, 'capacity_kt') * 100),
+      crude_mom_pct: mom(crude),
+      rolled_12m_mt: Math.round(sum(rolled, 'output_kt') / 10) / 100,
+      rolled_util_pct: Math.round(sum(rolled, 'output_kt') / sum(rolled, 'capacity_kt') * 100),
+      rolled_mom_pct: mom(rolled),
+      pellet_latest_kt: Math.round(sum(pellet, 'output_kt', latest)),
+      pellet_util_pct: Math.round(sum(pellet, 'output_kt', latest) / sum(pellet, 'capacity_kt', latest) * 100),
+      pellet_mom_pct: mom(pellet),
+    }];
+  },
+});
+
+dash.calc('utilisation', {
+  title: 'Utilisation by unit',
+  description: 'Each unit’s 12-month output divided by its rated capacity over the same months.',
+  inputs: ['production_monthly'],
+  fn: (production_monthly) => {
+    const units = [...new Set(production_monthly.map((r) => r.unit))];
+    return units.map((unit) => {
+      const rows = production_monthly.filter((r) => r.unit === unit);
+      const out = rows.reduce((s, r) => s + Number(r.output_kt), 0);
+      const cap = rows.reduce((s, r) => s + Number(r.capacity_kt), 0);
+      return { unit, stage: rows[0].stage, output_mt: Math.round(out / 10) / 100, capacity_mt: Math.round(cap / 10) / 100, utilisation_pct: Math.round(out / cap * 100) };
+    }).sort((a, b) => b.utilisation_pct - a.utilisation_pct);
+  },
+});
+
+dash.calc('kpi_latest', {
+  title: 'Latest efficiency figures',
+  description: 'Each efficiency measure in the latest month and its change from the first month shown.',
+  inputs: ['operating_kpis'],
+  fn: (operating_kpis) => {
+    const rows = [...operating_kpis].sort((a, b) => (a.month < b.month ? -1 : 1));
+    const first = rows[0], last = rows[rows.length - 1];
+    return ['co2_t_per_t_steel', 'dri_energy_gj_per_t', 'electrode_kg_per_t', 'tap_to_tap_min', 'ltifr'].map((metric) => ({
+      metric,
+      month: last.month,
+      latest: Number(last[metric]),
+      start: Number(first[metric]),
+      change_pct: Math.round((Number(last[metric]) / Number(first[metric]) - 1) * 1000) / 10,
+    }));
+  },
+});
+
+dash.calc('market_share', {
+  title: 'Sales share by market',
+  description: 'Each market’s tonnage as a share of all finished steel sold in the last 12 months.',
+  inputs: ['sales_by_market'],
+  fn: (sales_by_market) => {
+    const total = sales_by_market.reduce((s, r) => s + Number(r.kt_last_12m), 0);
+    return sales_by_market
+      .map((r) => ({ market: r.market, region: r.region, kt_last_12m: Number(r.kt_last_12m), share_pct: Math.round(Number(r.kt_last_12m) / total * 1000) / 10 }))
+      .sort((a, b) => b.kt_last_12m - a.kt_last_12m);
+  },
+});
+
+const failed = (box) => { const f = el('div', 'stl-fail'); f.append(el('span', 'stl-fail-dot'), 'Failed to load'); box.append(f); };
+
+// Single values: every element carrying data-fmt is filled from its marked cell.
+function fillMarks() {
+  document.querySelectorAll('.stl [data-fmt]').forEach((node) => {
+    const d = dash.data(node.dataset.source);
+    node.classList.toggle('dash-skeleton', d.status === 'loading');
+    let row = null;
+    if (d.status === 'ok' && Array.isArray(d.data)) {
+      if (node.dataset.row != null) row = d.data[+node.dataset.row];
+      else if (node.dataset.where) {
+        const i = node.dataset.where.indexOf('=');
+        const k = node.dataset.where.slice(0, i), v = decodeURIComponent(node.dataset.where.slice(i + 1));
+        row = d.data.find((r) => String(r[k]) === v);
+      }
+    }
+    const v = row ? row[node.dataset.field] : null;
+    node.textContent = v == null ? '—' : F[node.dataset.fmt](v);
+    if (node.dataset.good) {
+      const good = v != null && v !== 0 && (node.dataset.good === 'up' ? v > 0 : v < 0);
+      const bad = v != null && v !== 0 && !good;
+      node.classList.toggle('stl-good', good);
+      node.classList.toggle('stl-bad', bad);
+    }
+  });
+}
+
+// Horizontal bars drawn as HTML so labels wrap and the card narrows freely.
+function hbars(sel, id, o) {
+  const box = $(sel), d = dash.data(id);
+  box.classList.toggle('dash-skeleton', d.status === 'loading');
+  box.replaceChildren();
+  if (d.status === 'error') return failed(box);
+  if (d.status !== 'ok') return;
+  const rows = o.rows ? o.rows(d.data) : d.data;
+  const max = o.max || d3.max(rows, o.value);
+  rows.forEach((r) => {
+    const row = el('div', 'stl-bar-row');
+    const label = el('div', 'stl-bar-label', o.label(r));
+    if (o.sub) label.append(el('span', 'stl-bar-sub', o.sub(r)));
+    const track = el('div', 'stl-bar-track');
+    const fill = el('div', 'stl-bar-fill' + (o.planned && o.planned(r) ? ' is-planned' : ''));
+    fill.style.width = Math.max(0, Math.min(100, o.value(r) / max * 100)) + '%';
+    fill.style.backgroundColor = o.color ? o.color(r) : dash.colors[0];
+    track.append(fill);
+    if (o.ref != null) { const ref = el('div', 'stl-bar-ref'); ref.style.left = (o.ref / max * 100) + '%'; track.append(ref); }
+    row.append(label, track, el('div', 'stl-bar-val', o.text(r)));
+    box.append(row);
+  });
+}
+
+// Monthly output: one line per unit of the picked stage, labelled at its end with the latest value.
+function drawTrend() {
+  const box = $('#trend-chart'), d = dash.data('production_monthly');
+  const stage = dash.params().stage || 'Steelmaking';
+  document.querySelectorAll('.stl-seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.stage === stage)));
+  box.classList.toggle('dash-skeleton', d.status === 'loading');
+  box.replaceChildren();
+  if (d.status === 'error') return failed(box);
+  if (d.status !== 'ok') return;
+  const W = box.clientWidth, H = 270;
+  if (!W) return;
+  const rows = d.data.filter((r) => r.stage === stage)
+    .map((r) => ({ unit: r.unit, date: new Date(r.month), out: Number(r.output_kt), cap: Number(r.capacity_kt) }));
+  const series = d3.groups(rows, (r) => r.unit).map(([unit, v], i) => ({ unit, v: v.sort((a, b) => a.date - b.date), color: dash.colors[i] }));
+  if (!series.length) return;
+  const dates = series[0].v.map((p) => p.date);
+
+  const legend = el('div', 'stl-legend');
+  series.forEach((s) => { const item = el('span'); const sw = el('i', 'stl-sw'); sw.style.background = s.color; item.append(sw, s.unit); legend.append(item); });
+  box.append(legend);
+
+  const svg = d3.select(box).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`)
+    .attr('role', 'img').attr('aria-label', `Monthly output of ${stage.toLowerCase()} units in thousand tonnes`);
+  const y = d3.scaleLinear([0, d3.max(rows, (r) => r.out) * 1.08], [H - 26, 10]).nice(5);
+  const meas = svg.append('text').attr('class', 'stl-tick');
+  const width = (t) => { meas.text(t); return meas.node().getComputedTextLength(); };
+  const yTicks = y.ticks(5);
+  const ml = d3.max(yTicks, (t) => width(fmt0(t))) + 8;
+  const endText = (s) => fmt0(s.v[s.v.length - 1].out) + ' kt';
+  const mr = d3.max(series, (s) => width(endText(s))) + 14;
+  meas.remove();
+  const x = d3.scaleUtc(d3.extent(dates), [ml, W - mr]);
+
+  const g = svg.append('g');
+  g.selectAll('line').data(yTicks).join('line').attr('x1', ml).attr('x2', W - mr).attr('y1', (t) => y(t)).attr('y2', (t) => y(t))
+    .style('stroke', (t) => (t === 0 ? 'var(--cds-chart-axis)' : 'var(--cds-chart-grid)')).attr('stroke-width', 1);
+  g.selectAll('text').data(yTicks).join('text').attr('class', 'stl-tick').attr('x', ml - 8).attr('y', (t) => y(t)).attr('dy', '0.32em').attr('text-anchor', 'end').text((t) => fmt0(t));
+  const step = (W - ml - mr) / 12 < 44 ? 3 : (W - ml - mr) / 12 < 70 ? 2 : 1;
+  const xTicks = dates.filter((_, i) => (dates.length - 1 - i) % step === 0);
+  svg.append('g').selectAll('text').data(xTicks).join('text').attr('class', 'stl-tick').attr('x', (t) => x(t)).attr('y', H - 6)
+    .attr('text-anchor', (t, i) => (i === xTicks.length - 1 ? 'end' : i === 0 && step === 1 ? 'start' : 'middle')).text((t) => d3.utcFormat('%b %y')(t));
+
+  const line = d3.line().x((p) => x(p.date)).y((p) => y(p.out));
+  series.forEach((s) => {
+    svg.append('path').attr('d', line(s.v)).attr('fill', 'none').attr('stroke-width', 2).attr('stroke-linecap', 'round').attr('stroke-linejoin', 'round').style('stroke', s.color);
+  });
+  const ends = series.map((s) => ({ s, last: s.v[s.v.length - 1] })).map((e) => ({ ...e, py: y(e.last.out), ly: y(e.last.out) })).sort((a, b) => a.ly - b.ly);
+  for (let i = 1; i < ends.length; i++) if (ends[i].ly - ends[i - 1].ly < 15) ends[i].ly = ends[i - 1].ly + 15;
+  ends.forEach((e) => {
+    svg.append('circle').attr('cx', x(e.last.date)).attr('cy', e.py).attr('r', 3.5).style('fill', e.s.color);
+    svg.append('text').attr('class', 'stl-endlabel').attr('x', x(e.last.date) + 8).attr('y', e.ly).attr('dy', '0.32em').text(endText(e.s));
+  });
+
+  // Hover: a rule at the nearest month, a dot per line, and a popover kept inside the card.
+  const rule = svg.append('line').attr('y1', 10).attr('y2', H - 26).style('stroke', 'var(--cds-chart-axis)').attr('stroke-width', 1).attr('visibility', 'hidden');
+  const dots = series.map((s) => svg.append('circle').attr('r', 4).style('fill', s.color).style('stroke', 'var(--color-panel)').attr('stroke-width', 2).attr('visibility', 'hidden'));
+  const tip = el('div', 'stl-tip'); tip.hidden = true; box.append(tip);
+  const hide = () => { rule.attr('visibility', 'hidden'); dots.forEach((c) => c.attr('visibility', 'hidden')); tip.hidden = true; };
+  svg.append('rect').attr('x', ml).attr('y', 0).attr('width', Math.max(0, W - ml - mr)).attr('height', H - 26).attr('fill', 'transparent')
+    .on('pointerleave', hide)
+    .on('pointermove', (event) => {
+      const scale = W / (box.clientWidth || W);
+      const px = d3.pointer(event)[0];
+      const i = d3.bisectCenter(dates, x.invert(px));
+      const cx = x(dates[i]);
+      rule.attr('x1', cx).attr('x2', cx).attr('visibility', 'visible');
+      tip.replaceChildren(el('div', 'stl-tip-date', monthFmt(dates[i])));
+      series.forEach((s, k) => {
+        const p = s.v[i];
+        dots[k].attr('cx', cx).attr('cy', y(p.out)).attr('visibility', 'visible');
+        const row = el('div', 'stl-tip-row'); const sw = el('i', 'stl-sw'); sw.style.background = s.color;
+        row.append(sw, el('span', null, s.unit), el('span', 'stl-tip-val', `${d3.format(',.1f')(p.out)} kt · ${fmt0(p.out / p.cap * 100)}% of rated`));
+        tip.append(row);
+      });
+      tip.hidden = false;
+      const tw = tip.offsetWidth, at = cx / scale;
+      tip.style.left = Math.max(0, Math.min(box.clientWidth - tw, at + 12 + tw > box.clientWidth ? at - tw - 12 : at + 12)) + 'px';
+    });
+}
+
+// Efficiency cards: latest value, change over the window, and a sparkline of the 12 months.
+const KPIS = [
+  { metric: 'dri_energy_gj_per_t', label: 'DRI energy use', unit: 'GJ per tonne of DRI', digits: 2, note: 'Midrex module, natural gas plus power' },
+  { metric: 'electrode_kg_per_t', label: 'Electrode consumption', unit: 'kg per tonne of liquid steel', digits: 2, note: 'Plant A electric arc furnace' },
+  { metric: 'tap_to_tap_min', label: 'Tap-to-tap time', unit: 'minutes per heat', digits: 1, note: 'Plant A electric arc furnace' },
+  { metric: 'ltifr', label: 'Lost-time injury rate', unit: 'per million hours worked', digits: 2, note: 'All sites, employees and contractors' },
+];
+function buildKpiCards() {
+  const host = $('#kpi-cards');
+  KPIS.forEach((k) => {
+    const card = el('div', 'stl-card'); card.id = 'kpi-' + k.metric;
+    const row = el('div', 'stl-kpi-row');
+    const val = el('span', 'stl-kpi-val', '—');
+    val.dataset.source = 'kpi_latest'; val.dataset.field = 'latest'; val.dataset.where = 'metric=' + k.metric; val.dataset.kpi = k.metric;
+    const chg = el('span', 'stl-sub', '—');
+    chg.dataset.source = 'kpi_latest'; chg.dataset.field = 'change_pct'; chg.dataset.where = 'metric=' + k.metric; chg.dataset.fmt = 'dpct'; chg.dataset.good = 'down';
+    row.append(val, chg);
+    const spark = el('div', 'stl-spark dash-skeleton'); spark.dataset.source = 'operating_kpis'; spark.dataset.spark = k.metric;
+    const cap = el('span', 'stl-sub', k.note); cap.dataset.cap = k.metric;
+    card.append(el('span', 'stl-tile-label', k.label), row, el('span', 'stl-sub', k.unit), spark, cap);
+    host.append(card);
+  });
+}
+function drawKpis() {
+  const latest = dash.data('kpi_latest'), d = dash.data('operating_kpis');
+  KPIS.forEach((k) => {
+    const val = document.querySelector(`[data-kpi="${k.metric}"]`);
+    const row = latest.status === 'ok' ? latest.data.find((r) => r.metric === k.metric) : null;
+    val.classList.toggle('dash-skeleton', latest.status === 'loading');
+    val.textContent = row ? Number(row.latest).toFixed(k.digits) : '—';
+    const box = document.querySelector(`[data-spark="${k.metric}"]`), cap = document.querySelector(`[data-cap="${k.metric}"]`);
+    box.classList.toggle('dash-skeleton', d.status === 'loading');
+    box.replaceChildren(); cap.textContent = k.note;
+    if (d.status === 'error') return failed(box);
+    if (d.status !== 'ok') return;
+    const W = box.clientWidth, H = 48;
+    if (!W) return;
+    const pts = d.data.map((r) => ({ date: new Date(r.month), v: Number(r[k.metric]) })).sort((a, b) => a.date - b.date);
+    const x = d3.scaleUtc(d3.extent(pts, (p) => p.date), [4, W - 6]);
+    const ext = d3.extent(pts, (p) => p.v), pad = (ext[1] - ext[0]) * 0.15 || 1;
+    const y = d3.scaleLinear([ext[0] - pad, ext[1] + pad], [H - 4, 4]);
+    const svg = d3.select(box).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', `${k.label} over 12 months`);
+    svg.append('path').attr('d', d3.line().x((p) => x(p.date)).y((p) => y(p.v))(pts)).attr('fill', 'none').attr('stroke-width', 2).attr('stroke-linecap', 'round').attr('stroke-linejoin', 'round').style('stroke', dash.colors[0]);
+    const end = pts[pts.length - 1];
+    const dot = svg.append('circle').attr('r', 3.5).attr('cx', x(end.date)).attr('cy', y(end.v)).style('fill', dash.colors[0]);
+    svg.append('rect').attr('width', W).attr('height', H).attr('fill', 'transparent')
+      .on('pointermove', (event) => {
+        const p = pts[d3.bisectCenter(pts.map((q) => q.date), x.invert(d3.pointer(event)[0]))];
+        dot.attr('cx', x(p.date)).attr('cy', y(p.v));
+        cap.textContent = `${monthFmt(p.date)}: ${p.v.toFixed(k.digits)}`;
+      })
+      .on('pointerleave', () => { dot.attr('cx', x(end.date)).attr('cy', y(end.v)); cap.textContent = k.note; });
+  });
+}
+
+function drawGreenfield() {
+  const d = dash.data('greenfield_project'), body = $('#greenfield-table tbody');
+  body.replaceChildren();
+  if (d.status !== 'ok') return;
+  const cls = { 'Done': 'stl-st-done', 'At risk': 'stl-st-risk', 'Not started': 'stl-st-idle' };
+  d.data.forEach((r) => {
+    const tr = el('tr');
+    const prog = el('td', 'stl-prog', fmt0(r.progress_pct) + '%');
+    prog.style.setProperty('--p', Number(r.progress_pct) / 100);
+    tr.append(el('td', null, r.milestone), el('td', null, r.package), el('td', null, r.target), prog, el('td', 'stl-st ' + (cls[r.status] || ''), r.status));
+    body.append(tr);
+  });
+}
+
+buildKpiCards();
+document.querySelectorAll('.stl-seg button').forEach((b) => b.addEventListener('click', () => dash.setParams({ stage: b.dataset.stage })));
+
+// Tabs: one page shows at a time; a chart on a hidden page has no width, so every switch redraws.
+const TABS = ['operations', 'performance', 'project'];
+let tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : TABS[0];
+function applyTabs() {
+  document.querySelectorAll('.stl-tabs button').forEach((b) => {
+    b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+    b.tabIndex = b.dataset.tab === tab ? 0 : -1;
+  });
+  TABS.forEach((name) => { document.getElementById(name).hidden = name !== tab; });
+}
+const tabButtons = [...document.querySelectorAll('.stl-tabs button')];
+const openTab = (name) => { tab = name; if (dash.setLink) dash.setLink(name); render(); };
+tabButtons.forEach((b, i) => {
+  b.addEventListener('click', () => openTab(b.dataset.tab));
+  b.addEventListener('keydown', (event) => {
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!step) return;
+    const next = tabButtons[(i + step + tabButtons.length) % tabButtons.length];
+    next.focus(); openTab(next.dataset.tab);
+  });
+});
+
+const render = () => {
+  applyTabs();
+  drawTrend();
+  hbars('#util-bars', 'utilisation', {
+    label: (r) => r.unit, sub: (r) => `${r.output_mt.toFixed(2)} of ${r.capacity_mt.toFixed(2)} Mt`,
+    value: (r) => r.utilisation_pct, max: 125, ref: 100,
+    color: (r) => (r.utilisation_pct >= 100 ? dash.colors[0] : 'var(--cds-chart-muted)'),
+    text: (r) => fmt0(r.utilisation_pct) + '%',
+  });
+  hbars('#cap-bars', 'capacity', {
+    rows: (data) => [...data].sort((a, b) => Number(b.capacity_mtpa) - Number(a.capacity_mtpa)),
+    label: (r) => r.unit, sub: (r) => `${r.process} · ${r.site}` + (r.status === 'Operating' ? '' : ` · ${r.since}`),
+    value: (r) => Number(r.capacity_mtpa), planned: (r) => r.status !== 'Operating',
+    color: (r) => (r.status === 'Operating' ? dash.colors[0] : 'var(--cds-chart-muted)'),
+    text: (r) => Number(r.capacity_mtpa).toFixed(1) + ' MTPA',
+  });
+  hbars('#sales-bars', 'market_share', {
+    label: (r) => r.market, sub: (r) => r.region,
+    value: (r) => r.kt_last_12m,
+    color: (r) => (r.region === 'Domestic' ? 'var(--cds-chart-muted)' : dash.colors[0]),
+    text: (r) => `${fmt0(r.kt_last_12m)} kt · ${r.share_pct.toFixed(1)}%`,
+  });
+  hbars('#slag-bars', 'circular_economy', {
+    rows: (data) => [...data].sort((a, b) => Number(b.kt_last_12m) - Number(a.kt_last_12m)),
+    label: (r) => r.use, value: (r) => Number(r.kt_last_12m), text: (r) => fmt0(r.kt_last_12m) + ' kt',
+  });
+  drawKpis();
+  drawGreenfield();
+  fillMarks();
+};
+dash.onData(render);
+</script>
+
+</div>
+<script id="aim-js">
+// ── ALGOR AI-generated metric panel (standalone) ─────────────────────────────────────────────
+// Same look and behaviour as the engine's metric detail panel, for dashboards that are not built on engine.html.
+// The host dashboard sets window.AIM_SOURCE = () => ({
+//   label, noun, fmt(v), per,                        // headline metric, how to format it, period text
+//   cur, prior,                                      // headline value now and a year earlier (prior may be null)
+//   drivers: [{label, items: [{name, cur, prior}]}], // breakdowns with a prior value: used for drivers and the breakdown
+//   months: {names: [], cur: [], prior: []},         // optional: monthly values for the "unusual change" insight
+//   target: {value, label},                          // optional
+//   vsHead / vsBody / vsShort / vsMonth                // optional wording when the comparison is not last year
+//   share: {noun, items: [{name, cur}]}              // optional: concentration
+// }) and adds <button class="md-open" onclick="mdOpen('aim')">✦ Explore this metric ›</button> to its AI metric card.
+(function () {
+  const MD = window.MD = {id: null, follow: false, dim: 0};
+  window.WID = window.WID || [];
+  if (!window.WID.find(w => w.type === 'pulse')) window.WID.push({type: 'pulse', id: 'aim'});
+  const e = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const ok = v => typeof v === 'number' && isFinite(v);
+  function insights(S) {
+    const F = S.fmt, noun = S.noun, Noun = noun[0].toUpperCase() + noun.slice(1), out = [], c = S.cur, p = S.prior;
+    if (ok(p) && p) { const g = (c - p) / p * 100; out.push({k: 'Period change', ic: g >= 0 ? '↗' : '↘', tone: g >= 0 ? 'good' : 'bad', head: `${Noun} ${g >= 0 ? 'up' : 'down'} ${Math.abs(g).toFixed(1)}%`,
+      body: `${F(c)} in ${e(S.per)}, against ${F(p)} ${e(S.vsBody || 'a year earlier')} (${g >= 0 ? '+' : '−'}${F(Math.abs(c - p))}).`}); }
+    const tot = ok(p) ? c - p : 0, con = [];
+    (S.drivers || []).forEach(d => d.items.forEach(it => { if (ok(it.prior)) { const dv = it.cur - it.prior; if (dv) con.push({dim: d.label, name: it.name, dv}); } }));
+    if (con.length && tot) {
+      const pos = con.filter(x => Math.sign(x.dv) === Math.sign(tot)).sort((a, b) => Math.abs(b.dv) - Math.abs(a.dv));
+      const neg = con.filter(x => Math.sign(x.dv) !== Math.sign(tot)).sort((a, b) => Math.abs(b.dv) - Math.abs(a.dv));
+      const nx = pos.filter(x => x.dim === (pos[0] || {}).dim)[1];
+      if (pos[0]) out.push({k: 'Top driver', ic: '★', tone: 'info', head: `${e(pos[0].name)} ${tot > 0 ? 'added' : 'lost'} the most`,
+        body: `The ${e(pos[0].dim.toLowerCase())} ${e(pos[0].name)} accounts for ${F(Math.abs(pos[0].dv))} of the ${F(Math.abs(tot))} change${nx ? `; next is ${e(nx.name)} (${F(Math.abs(nx.dv))})` : ''}.`});
+      if (neg[0]) out.push({k: 'Going the other way', ic: '⚑', tone: 'bad', head: `${e(neg[0].name)} moved against the trend`,
+        body: `The ${e(neg[0].dim.toLowerCase())} ${e(neg[0].name)} is ${neg[0].dv < 0 ? 'down' : 'up'} ${F(Math.abs(neg[0].dv))} ${e(S.vsShort || 'on last year')} while the total ${tot > 0 ? 'grew' : 'fell'}.`});
+    }
+    const M = S.months;
+    if (M && M.prior && M.cur.length >= 3) {
+      const g = M.cur.map((x, i) => M.prior[i] ? (x - M.prior[i]) / M.prior[i] * 100 : NaN), gv = g.filter(ok);
+      if (gv.length >= 3) {
+        const mean = gv.reduce((s, x) => s + x, 0) / gv.length, sd = Math.sqrt(gv.reduce((s, x) => s + (x - mean) ** 2, 0) / gv.length) || 1;
+        let bi = -1; g.forEach((x, i) => { if (ok(x) && (bi < 0 || Math.abs(x - mean) > Math.abs(g[bi] - mean))) bi = i; });
+        if (bi >= 0 && Math.abs(g[bi] - mean) > Math.max(1.5 * sd, 6)) out.push({k: 'Unusual change', ic: '⚡', tone: 'warn', head: `${e(M.names[bi])} broke the pattern`,
+          body: `${Noun} ${g[bi] >= 0 ? 'rose' : 'fell'} ${Math.abs(g[bi]).toFixed(1)}% ${e(S.vsMonth || 'year on year')} that month, against a usual ${mean.toFixed(1)}%.`});
+      }
+    }
+    if (S.target && S.target.value) { const a = c / S.target.value * 100;
+      out.push({k: 'Target', ic: '◎', tone: a >= 100 ? 'good' : a >= 95 ? 'warn' : 'bad', head: `${a.toFixed(1)}% of ${e(S.target.label || 'target')}`,
+        body: `${F(c)} against ${F(S.target.value)} for ${e(S.per)}: ${a >= 100 ? 'ahead by ' + F(c - S.target.value) : 'short by ' + F(S.target.value - c)}.`}); }
+    if (S.share) { const r = S.share.items.filter(x => ok(x.cur) && x.cur > 0).sort((a, b) => b.cur - a.cur), sm = r.reduce((s, x) => s + x.cur, 0);
+      if (r.length > 1 && sm) out.push({k: 'Concentration', ic: '◔', tone: 'info', head: `${e(r[0].name)} is ${(r[0].cur / sm * 100).toFixed(0)}% of the total`,
+        body: `The largest ${e(S.share.noun)}, followed by ${e(r[1].name)} at ${(r[1].cur / sm * 100).toFixed(0)}%.`}); }
+    return out;
+  }
+  window.mdRender = function () {
+    if (!MD.id || typeof window.AIM_SOURCE !== 'function') return;
+    const S = window.AIM_SOURCE(), F = S.fmt, I = insights(S), dims = S.drivers || [];
+    if (MD.dim >= dims.length) MD.dim = 0;
+    const g = ok(S.prior) && S.prior ? (S.cur - S.prior) / S.prior * 100 : NaN;
+    const d = dims[MD.dim], rows = d ? d.items.filter(x => ok(x.cur) && x.cur).sort((a, b) => b.cur - a.cur).slice(0, 8) : [], mx = Math.max(1, ...rows.map(r => r.cur));
+    document.getElementById('mdBody').innerHTML = `
+    <div class="md-top"><div><div class="md-label">${e(S.label)}</div><div class="md-val">${ok(S.cur) ? F(S.cur) : '—'} ${ok(g) ? `<span class="md-delta ${g >= 0 ? 'up' : 'down'}">${g >= 0 ? '▲' : '▼'} ${Math.abs(g).toFixed(1)}%</span>` : ''}</div>
+      <div class="md-per">${e(S.per)}${ok(S.prior) ? ' · ' + e(S.vsHead || 'vs same period last year') : ''}</div></div>
+      <button class="md-follow ${MD.follow ? 'on' : ''}" type="button" onclick="MD.follow=!MD.follow;mdRender()">${MD.follow ? '★ Following' : '☆ Follow'}</button></div>
+    <div class="md-h">Insights, ranked <span>written automatically from the data</span></div>
+    <ol class="md-ins">${I.map((x, n) => `<li class="md-card t-${x.tone}"><div class="md-ic">${x.ic}</div><div><div class="md-k">${n + 1} · ${e(x.k)}</div><div class="md-head">${x.head}</div><div class="md-txt">${x.body}</div></div></li>`).join('') || '<li class="md-card"><div class="md-txt">No insights for this selection.</div></li>'}</ol>
+    ${dims.length ? `<div class="md-h">Breakdown</div>
+    <div class="md-seg small">${dims.map((x, i) => `<button type="button" class="${MD.dim === i ? 'on' : ''}" onclick="MD.dim=${i};mdRender()">By ${e(x.label.toLowerCase())}</button>`).join('')}</div>
+    <div class="md-bars">${rows.map(r => { const ch = ok(r.prior) && r.prior ? (r.cur - r.prior) / r.prior * 100 : NaN; return `<div class="md-bar"><span class="md-bn">${e(r.name)}</span><span class="md-bt"><i style="width:${(r.cur / mx * 100).toFixed(1)}%"></i></span><span class="md-bv">${F(r.cur)}</span><span class="md-bc ${ok(ch) ? (ch >= 0 ? 'up' : 'down') : ''}">${ok(ch) ? (ch >= 0 ? '+' : '') + ch.toFixed(0) + '%' : ''}</span></div>`; }).join('')}</div>` : ''}
+    <div class="md-h">Your digest ${MD.follow ? '<span class="md-on">✓ Subscribed · every Monday 08:00</span>' : '<span>Follow the metric to get this every Monday</span>'}</div>
+    <div class="md-mail"><div class="md-mh"><b>ALGOR Analytics</b> · Weekly metric digest</div><div class="md-ms">${e(S.label)}: ${ok(S.cur) ? F(S.cur) : '—'}${ok(g) ? ` (${g >= 0 ? '+' : '−'}${Math.abs(g).toFixed(1)}%)` : ''}</div>
+      <ul>${I.slice(0, 3).map(x => `<li>${x.head}</li>`).join('')}</ul><div class="md-mf">Open the dashboard for the detail ›</div></div>`;
+  };
+  window.mdOpen = function (id) { MD.id = id || 'aim'; document.getElementById('mdWrap').classList.add('open'); window.mdRender(); };
+  window.mdClose = function () { document.getElementById('mdWrap').classList.remove('open'); };
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') window.mdClose(); });
+  const wrap = document.createElement('div');
+  wrap.innerHTML = '<div id="mdWrap" class="md-wrap" onclick="if(event.target===this)mdClose()"><aside class="md-panel" role="dialog" aria-label="Metric details"><div class="md-bar-top"><span class="pulse-badge">◉ AI-generated insight</span><button class="md-x" type="button" onclick="mdClose()" aria-label="Close">×</button></div><div id="mdBody"></div></aside></div>';
+  document.body.appendChild(wrap.firstChild);
+})();
+
+// AI metric card + panel: crude steel output, latest 6 months vs the 6 months before
+(function () {
+  const st = document.createElement('style');
+  st.textContent = `.aim-card{border:1px solid #E2E3E6;border-top:3px solid #8B0000;border-radius:10px;padding:14px 18px;margin:0 0 16px;background:#fff;display:flex;flex-direction:column;font-family:inherit}
+.aim-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.aim-l{font-size:.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:#6B7280}
+.pulse-badge{font-size:9px;font-weight:700;color:#8B0000;background:#F7EDED;border:1px solid #E7C9C9;border-radius:999px;padding:2px 8px;letter-spacing:.04em;text-transform:uppercase}
+.aim-row{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:4px}.aim-v{font-size:1.9rem;font-weight:700;color:#8B0000}
+.aim-d{font-size:.8rem;font-weight:700}.aim-d.up{color:#2E8B57}.aim-d.dn{color:#C0392B}.aim-p{font-size:.8rem;color:#6B7280}
+.aim-ins{margin-top:8px;padding:7px 10px;background:#F7F7F8;border-left:3px solid #8B0000;border-radius:4px;font-size:.8rem;color:#3F444B;line-height:1.55}.aim-ins b{color:#8B0000}
+.md-panel{font-family:"Segoe UI",Arial,sans-serif}`;
+  document.head.appendChild(st);
+  const anchor = document.getElementById('headline');
+  const card = document.createElement('div'); card.className = 'aim-card kpi-pulse'; card.id = 'aimCard';
+  card.innerHTML = '<div class="aim-head"><span class="aim-l kpi-label">Crude steel output · last 6 months</span><span class="pulse-badge">◉ AI-generated insight</span></div><div class="aim-row"><span class="aim-v" id="aimV">—</span><span class="aim-d" id="aimD"></span><span class="aim-p" id="aimP"></span></div><div class="aim-ins pulse-insight" id="aimI"></div><button class="md-open" type="button" onclick="mdOpen(\'aim\')">✦ Explore this metric ›</button>';
+  anchor.parentNode.insertBefore(card, anchor);
+  const kt = v => (Math.abs(v) >= 1000 ? (v / 1000).toFixed(2) + ' Mt' : Math.round(v).toLocaleString('en-US') + ' kt');
+  const mname = m => new Date(m + 'T00:00:00').toLocaleString('en-GB', {month: 'short', year: 'numeric'});
+  window.AIM_SOURCE = () => {
+    const pm = dash.data('production_monthly'); const rows = (pm.data || []).filter(r => r.stage === 'Steelmaking');
+    const months = [...new Set(rows.map(r => r.month))].sort(), cur = months.slice(-6), pri = months.slice(-12, -6);
+    const sum = (ms, f) => rows.filter(r => ms.includes(r.month) && (!f || f(r))).reduce((s, r) => s + Number(r.output_kt), 0);
+    const units = [...new Set(rows.map(r => r.unit))];
+    const cap = rows.filter(r => cur.includes(r.month)).reduce((s, r) => s + Number(r.capacity_kt), 0);
+    const items = units.map(u => ({name: u, cur: sum(cur, r => r.unit === u), prior: sum(pri, r => r.unit === u)}));
+    return {
+      label: 'Crude steel output', noun: 'crude steel output', fmt: kt,
+      per: mname(cur[0]) + ' – ' + mname(cur[cur.length - 1]),
+      cur: sum(cur), prior: pri.length ? sum(pri) : NaN,
+      vsHead: 'vs the previous 6 months', vsBody: 'in the previous 6 months', vsShort: 'on the previous 6 months',
+      drivers: [{label: 'Melt shop', items}],
+      target: cap ? {value: cap, label: 'rated capacity'} : null,
+      share: {noun: 'melt shop', items}
+    };
+  };
+  window.aimCard = () => {
+    const A = AIM_SOURCE(), g = isFinite(A.prior) && A.prior ? (A.cur - A.prior) / A.prior * 100 : NaN;
+    document.getElementById('aimV').textContent = A.fmt(A.cur);
+    const d = document.getElementById('aimD'); d.className = 'aim-d ' + (g >= 0 ? 'up' : 'dn'); d.textContent = isFinite(g) ? (g >= 0 ? '▲ ' : '▼ ') + Math.abs(g).toFixed(1) + '% vs previous 6 months' : '';
+    document.getElementById('aimP').textContent = A.per;
+    const top = A.drivers[0].items.slice().sort((a, b) => b.cur - a.cur)[0], util = A.target ? A.cur / A.target.value * 100 : NaN;
+    document.getElementById('aimI').innerHTML = (isFinite(g) ? `${g >= 0 ? '↗ <b>Trending up:</b> output is up' : '↘ <b>Trending down:</b> output is down'} ${A.fmt(Math.abs(A.cur - A.prior))} (${g >= 0 ? '+' : '−'}${Math.abs(g).toFixed(1)}%) on the previous 6 months. ` : '')
+      + `<b>${top.name}</b> made ${(top.cur / A.cur * 100).toFixed(0)}% of it.` + (isFinite(util) ? ` Running at <b>${util.toFixed(0)}%</b> of rated capacity.` : '');
+  };
+  const tick = () => { const pm = dash.data('production_monthly'); if (pm.status === 'ok') window.aimCard(); else setTimeout(tick, 150); };
+  tick();
+})();
+
+</script>
+</body>
+</html>
